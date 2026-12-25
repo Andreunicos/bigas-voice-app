@@ -113,7 +113,7 @@ app.whenReady().then(async () => {
 
   // versão e botão de atualizar nos DOIS lugares (login e casa), um estado só
   const vers = await js('[...document.querySelectorAll(".versao")].map(e=>e.textContent).join("|")');
-  ok('versao mostrada no login, na casa E nos ajustes', /^v[\d.]+(\|v[\d.]+){2,}$/.test(vers), vers);
+  ok('versao mostrada no login, na casa E nos ajustes', /^v[\d.]+( · call [\d.]+)?(\|v[\d.]+( · call [\d.]+)?){2,}$/.test(vers), vers);
   janela.webContents.send('atualizar:estado', { estado: 'baixando', percentual: 42 });
   await espera(300);
   const bts = await js('[...document.querySelectorAll(".btn-atualizar")].map(b=>b.className+"/"+b.querySelector("span:last-child").textContent).join(" || ")');

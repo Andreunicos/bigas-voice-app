@@ -33,6 +33,8 @@ contextBridge.exposeInMainWorld('bigasHome', {
 
   // app
   versao:       ()         => ipcRenderer.invoke('app:versao'),
+  versaoDaCall: ()         => ipcRenderer.invoke('call:versao'),
+  aoMudarVersaoDaCall: (funcao) => { ipcRenderer.on('call:versao', (_ev, v) => funcao(v)); },
   configLer:    ()         => ipcRenderer.invoke('config:ler'),
   configMudar:  (mudancas) => ipcRenderer.invoke('config:mudar', mudancas),
   jogosJanela:  (ligar)    => ipcRenderer.invoke('windows:jogosJanela', ligar),

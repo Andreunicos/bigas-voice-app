@@ -2069,9 +2069,19 @@ carregarConfig().then(pintarAjustes);
 /* =====================================================================
  * VERSÃO E ATUALIZAÇÃO (o botão faz o processo inteiro)
  * =================================================================== */
-ponte.versao().then((v) => {
-  document.querySelectorAll('.versao').forEach((el) => { el.textContent = 'v' + v; });
-}).catch(() => {});
+(function mostrarVersoes(){
+  let doApp = '', daCall = '';
+  const pintar = () => {
+    if (!doApp) return;
+    document.querySelectorAll('.versao').forEach((el) => {
+      el.textContent = 'v' + doApp + (daCall ? ' · call ' + daCall : '');
+      el.title = 'Aplicativo ' + doApp + (daCall ? ' · call e transmissão ' + daCall + ' (essa se atualiza sozinha a cada call)' : '');
+    });
+  };
+  ponte.versao().then((v) => { doApp = v; pintar(); }).catch(() => {});
+  ponte.aoMudarVersaoDaCall((v) => { daCall = String(v || ''); pintar(); });
+  ponte.versaoDaCall().then((v) => { if (v) { daCall = v; pintar(); } }).catch(() => {});
+})();
 
 /* Dois botões (um na tela de login, um no rodapé da casa), UM estado:
    o que o processo principal conta vale pros dois ao mesmo tempo. */

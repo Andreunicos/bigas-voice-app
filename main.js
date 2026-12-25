@@ -17,7 +17,7 @@
  * ================================================================== */
 const {
   app, BrowserWindow, WebContentsView, session, desktopCapturer, ipcMain,
-  shell, Menu, Tray, Notification, globalShortcut, nativeImage, screen, clipboard,
+  shell, Menu, Tray, Notification, globalShortcut, nativeImage, screen, clipboard, net,
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -270,7 +270,7 @@ function criarViewCall(){
 
   // veste o site a cada carga (o site se recarrega sozinho quando sai
   // versão nova dele — e volta pra mesma sala; a roupa tem que voltar junto)
-  wc.on('dom-ready', () => vestirSite(wc));
+  wc.on('dom-ready', () => { vestirSite(wc); lerVersaoDaCall(wc); });
 
   // "tela cheia" num vídeo: a view cobre a janela inteira e a janela vai
   // pra tela cheia de verdade — igual maximizar a transmissão no Discord
@@ -1374,7 +1374,38 @@ function reaplicarNaCall(){
   if (config.prioridadeGpu) prioridadeGpu(true); else prioridadeGpu(false);
 }
 
+/* ---------------------------------------------------------------------
+ * A VERSÃO DA CALL
+ * ---------------------------------------------------------------------
+ * São duas versões: a do app (instalado) e a do site onde a call roda, que
+ * muda sem ninguém baixar nada. Só a primeira aparecia, e parecia que o
+ * conserto não tinha chegado. Na call vale a que está ABERTA de verdade;
+ * fora dela, a que está publicada.
+ * ------------------------------------------------------------------ */
+let versaoDaCall = '';
+function guardarVersaoDaCall(txt){
+  const m = /^\s*(\d+(?:\.\d+)+)/.exec(String(txt || ''));
+  if (!m) return;
+  versaoDaCall = m[1];
+  avisarHome('call:versao', versaoDaCall);
+}
+function lerVersaoDaCall(wc){
+  wc.executeJavaScript("typeof VERSAO !== 'undefined' ? String(VERSAO) : ''").then(guardarVersaoDaCall).catch(() => {});
+}
+async function conferirVersaoPublicada(){
+  if (viewCall) return;
+  try {
+    const r = await net.fetch(SITE, { cache: 'no-cache' });
+    const m = r.ok && /const VERSAO = '([^']+)'/.exec(await r.text());
+    if (m && !viewCall) guardarVersaoDaCall(m[1]);
+  } catch {}   // sem internet: fica só a versão do app
+}
+
 function ligarChamadas(){
+  ipcMain.handle('call:versao', () => versaoDaCall);
+  conferirVersaoPublicada();
+  setInterval(conferirVersaoPublicada, 60 * 60 * 1000);
+
   // chamar um amigo: abre a call, o site cria a sala, e o link volta só
   // pra casa guardar no convite (a pessoa nunca vê esse link)
   ipcMain.handle('call:iniciar', async (ev, nick, comQuem) => {
