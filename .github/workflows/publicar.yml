@@ -1,9 +1,12 @@
-# Publica o instalador: sobe a versão no package.json, cria a tag vX.Y.Z e
-# o GitHub monta no Windows e publica. O app dos amigos se atualiza sozinho.
+# Publica o instalador da versão que está no package.json. Dois jeitos:
+#   - Actions › Publicar instalador › Run workflow
+#   - criar a tag vX.Y.Z
+# O GitHub monta no Windows e publica. O app dos amigos se atualiza sozinho.
 name: Publicar instalador
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -16,6 +19,7 @@ jobs:
         with:
           node-version: 22
       - name: A tag bate com a versão do package.json?
+        if: github.ref_type == 'tag'
         shell: bash
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
       - run: npm ci
