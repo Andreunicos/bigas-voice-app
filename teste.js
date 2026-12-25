@@ -18,7 +18,7 @@
 const path = require('path');
 const fs = require('fs');
 
-const ARQUIVOS = ['main.js', 'preload.js', 'home.html', 'home.js', 'seletor-de-tela.html', 'seletor-de-tela.js', 'sobreposicao.html', 'sobreposicao.js', 'icone.png'];
+const ARQUIVOS = ['main.js', 'preload.js', 'home.html', 'home.js', 'seletor-de-tela.html', 'seletor-de-tela.js', 'sobreposicao.html', 'sobreposicao.js', 'icone.png', 'tema.css', 'icones.js', 'instrument-sans.woff2', 'vendor/firebase-app.js', 'vendor/firebase-auth.js', 'vendor/firebase-firestore.js'];
 const AJUDANTES = ['gpuprio.exe', 'teclas.exe', 'somdoapp.exe', 'rnnoise.wasm'];
 
 if (!process.versions.electron) {
@@ -29,6 +29,7 @@ if (!process.versions.electron) {
   const pasta = path.join(os.tmpdir(), 'bigas-voice-teste');
   fs.rmSync(pasta, { recursive: true, force: true });
   fs.mkdirSync(pasta, { recursive: true });
+  fs.mkdirSync(path.join(pasta, 'vendor'), { recursive: true });
   for (const a of ARQUIVOS) fs.copyFileSync(path.join(raiz, a), path.join(pasta, a));
   fs.mkdirSync(path.join(pasta, 'nativo'), { recursive: true });
   for (const a of AJUDANTES) if (fs.existsSync(path.join(raiz, 'nativo', a))) fs.copyFileSync(path.join(raiz, 'nativo', a), path.join(pasta, 'nativo', a));
@@ -366,9 +367,9 @@ app.whenReady().then(async () => {
     await espera(600);
     ok('casa avisada que a call conectou', avisoConectada);
     ok('casa mostra "Em chamada"', /Em chamada/.test(await js('document.getElementById("call-titulo").textContent')));
-    // vigia da placa: durante a call o app mede a GPU e a casa mostra "placa N%"
-    const gpuTxt = await esperarAte(() => js('(/placa \\d+%/.test(document.getElementById("call-sub").textContent) ? document.getElementById("call-sub").textContent : null)'), 15000, 500);
-    ok('vigia da placa: casa mostra o uso da GPU durante a call', !!gpuTxt, gpuTxt);
+    // vigia da placa: só trabalha enquanto VOCÊ transmite — quem só conversa não paga por ele
+    await espera(6000);
+    ok('vigia da placa: parado em quem não transmite', !/placa \\d+%/.test(await js('document.getElementById("call-sub").textContent')));
     // prioridade de GPU (o truque do OBS): o processo de GPU do app tem que estar em classe 5 durante a call
     {
       const exe = path.join(__dirname, 'nativo', 'gpuprio.exe');

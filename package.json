@@ -1,6 +1,6 @@
 {
   "name": "bigas-voice-app",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "description": "Bigas Voice — o mesmo site, num aplicativo que se atualiza sozinho.",
   "main": "main.js",
   "author": "Andreunicos",
@@ -12,12 +12,12 @@
     "test": "node teste.js"
   },
   "dependencies": {
-    "electron-updater": "^6.3.9",
-    "firebase": "^12.19.0"
+    "electron-updater": "^6.3.9"
   },
   "devDependencies": {
     "electron": "^44.3.0",
-    "electron-builder": "^25.1.8"
+    "electron-builder": "^25.1.8",
+    "firebase": "^12.19.0"
   },
   "build": {
     "appId": "io.github.andreunicos.bigasvoice",
@@ -33,6 +33,10 @@
       "seletor-de-tela.js",
       "sobreposicao.html",
       "sobreposicao.js",
+      "tema.css",
+      "icones.js",
+      "instrument-sans.woff2",
+      "vendor/**/*",
       "icone.png"
     ],
     "win": {
@@ -71,6 +75,10 @@
         "from": "nativo/LICENCA-rnnoise.txt",
         "to": "LICENCA-rnnoise.txt"
       }
+    ],
+    "electronLanguages": [
+      "pt-BR",
+      "en-US"
     ]
   }
 }

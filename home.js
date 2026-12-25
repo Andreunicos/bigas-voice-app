@@ -1,13 +1,13 @@
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
+import { initializeApp } from './vendor/firebase-app.js';
 import {
   getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
   onAuthStateChanged, onIdTokenChanged, signOut, sendPasswordResetEmail,
   reauthenticateWithCredential, EmailAuthProvider, verifyBeforeUpdateEmail,
-} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
+} from './vendor/firebase-auth.js';
 import {
   getFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc, collection, query, where,
   getDocs, onSnapshot, addDoc, serverTimestamp, limit, orderBy, runTransaction,
-} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+} from './vendor/firebase-firestore.js';
 
 /* A chave aqui embaixo NÃO é segredo — quem trava o acesso de verdade são
    as REGRAS do Firestore, do lado do servidor (firestore.rules). */
@@ -612,14 +612,14 @@ function pintarPedidos(){
   deGrupo.forEach((d) => {
     const c = d.data();
     const el = document.createElement('div'); el.className = 'cartinha';
-    const av = document.createElement('div'); av.className = 'avatar'; av.textContent = iniciais(c.gnome); av.style.background = corDoGrupo(c.gid); av.style.color = '#fff';
+    const av = document.createElement('div'); av.className = 'avatar'; av.textContent = iniciais(c.gnome); av.style.background = corDoGrupo(c.gid); 
     const txt = document.createElement('div'); txt.className = 'txt';
     const b = document.createElement('b'); b.textContent = c.gnome;
     const sm = document.createElement('small'); sm.textContent = c.deNick + ' te convidou pro grupo';
     txt.append(b, sm);
-    const sim = document.createElement('button'); sim.className = 'sim'; sim.textContent = '✓'; sim.title = 'Entrar no grupo';
+    const sim = document.createElement('button'); sim.className = 'sim'; sim.ico = '✓'; sim.title = 'Entrar no grupo';
     sim.onclick = async () => { sim.disabled = true; try { await entrarPorCodigo(c.codigo); await updateDoc(d.ref, { estado: 'concluido' }); recado('Você entrou em ' + c.gnome + '.', 'bem'); } catch (e) { console.error(e); recado('Não consegui entrar no grupo (' + ((e && e.code) || e.message || 'erro') + ').', 'mal'); sim.disabled = false; } };
-    const nao = document.createElement('button'); nao.className = 'nao'; nao.textContent = '×'; nao.title = 'Recusar';
+    const nao = document.createElement('button'); nao.className = 'nao'; nao.ico = '✕'; nao.title = 'Recusar';
     nao.onclick = async () => { nao.disabled = true; try { await updateDoc(d.ref, { estado: 'recusado' }); } catch { nao.disabled = false; } };
     el.append(av, txt, sim, nao);
     caixa.appendChild(el);
@@ -632,9 +632,9 @@ function pintarPedidos(){
     const b = document.createElement('b'); b.textContent = c.deNick;
     const s = document.createElement('small'); s.textContent = 'quer ser seu amigo';
     txt.append(b, s);
-    const sim = document.createElement('button'); sim.className = 'sim'; sim.textContent = '✓'; sim.title = 'Aceitar';
+    const sim = document.createElement('button'); sim.className = 'sim'; sim.ico = '✓'; sim.title = 'Aceitar';
     sim.onclick = async () => { sim.disabled = true; try { await aceitarPedido(d); recado(c.deNick + ' agora é seu amigo.', 'bem'); } catch (e) { recado('Não consegui aceitar.', 'mal'); sim.disabled = false; } };
-    const nao = document.createElement('button'); nao.className = 'nao'; nao.textContent = '×'; nao.title = 'Recusar';
+    const nao = document.createElement('button'); nao.className = 'nao'; nao.ico = '✕'; nao.title = 'Recusar';
     nao.onclick = async () => { nao.disabled = true; try { await recusarPedido(d); } catch { nao.disabled = false; } };
     el.append(av, txt, sim, nao);
     caixa.appendChild(el);
@@ -696,7 +696,8 @@ function ouvirAmigos(){
 function pintarAmigos(){
   const lista = $('lista-amigos');
   if (!lista) return;
-  $('titulo-lista').textContent = amigos.size ? 'Amigos — ' + amigos.size : 'Amigos';
+  $('titulo-lista').textContent = amigos.size ? amigos.size + (amigos.size === 1 ? ' amigo' : ' amigos') : '';
+  $('titulo-lista').hidden = !amigos.size;
   if (!amigos.size) {
     lista.innerHTML = '<p class="vazio">Ninguém na lista ainda.<br>Manda um pedido pelo nick aí em cima — quando a pessoa aceitar, ela aparece aqui.</p>';
     return;
@@ -723,7 +724,7 @@ function pintarAmigos(){
     if (a.naoLidas) { const b = document.createElement('span'); b.className = 'bolinha'; b.textContent = '●'; b.title = 'mensagem nova'; nome.appendChild(b); }
     const estado = document.createElement('div'); estado.className = 'estado';
     const jogo = p !== 'offline' && a.presenca && a.presenca.jogando ? String(a.presenca.jogando).slice(0, 30) : '';
-    estado.textContent = a.ultima && a.naoLidas ? String(a.ultima.texto || '').slice(0, 40)
+    estado.ico = a.ultima && a.naoLidas ? String(a.ultima.texto || '').slice(0, 40)
       : jogo ? '🎮 Jogando ' + jogo + (p === 'emcall' ? ' · em chamada' : '')
       : p === 'emcall' ? 'em chamada' : p === 'online' ? 'online' : 'offline';
     if (jogo && !(a.ultima && a.naoLidas)) estado.classList.add('jogo');
@@ -733,12 +734,12 @@ function pintarAmigos(){
     const chamar = document.createElement('button');
     chamar.type = 'button'; chamar.className = 'chamar';
     const naCall = call.estado !== 'nenhuma';
-    chamar.textContent = naCall ? '➕' : '📞';
+    chamar.ico = naCall ? '➕' : '📞';
     chamar.title = naCall ? 'Trazer ' + a.nick + ' pra esta chamada' : 'Chamar ' + a.nick;
     if (naCall && !call.link) { chamar.disabled = true; chamar.title = 'Espera a chamada abrir'; }
     chamar.onclick = (ev) => { ev.stopPropagation(); if (naCall) chamarParaCall(id, a.nick); else chamarAmigo(id, a.nick); };
     const mais = document.createElement('button');
-    mais.type = 'button'; mais.className = 'mais'; mais.textContent = '⋯'; mais.title = 'Mais';
+    mais.type = 'button'; mais.className = 'mais'; mais.ico = '⋯'; mais.title = 'Mais';
     mais.onclick = (ev) => { ev.stopPropagation(); const r = mais.getBoundingClientRect(); abrirMenuAmigo(id, a.nick, r.left, r.bottom + 4); };
     acoes.append(chamar, mais);
 
@@ -752,7 +753,7 @@ function abrirMenuAmigo(uid, nick, x, y){
   const m = $('menu-amigo');
   m.innerHTML = '';
   const item = (rotulo, fn, perigo) => {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = rotulo;
+    const b = document.createElement('button'); b.type = 'button'; b.ico = rotulo;
     if (perigo) b.className = 'perigo';
     b.onclick = () => { fecharMenuAmigo(); fn(); };
     m.appendChild(b);
@@ -909,13 +910,13 @@ function pintarHistorico(){
     const tipo = document.createElement('div'); tipo.className = 'tipo';
     tipo.textContent = c.tipo === 'perdida' ? '↙' : c.tipo === 'recebi' ? '↙' : '↗';
     tipo.title = c.tipo === 'perdida' ? 'Perdida' : c.tipo === 'recebi' ? 'Recebida' : 'Feita';
-    tipo.style.color = c.tipo === 'perdida' ? '#ff9d94' : c.tipo === 'recebi' ? 'var(--verde)' : 'var(--azul2)';
+    tipo.style.color = c.tipo === 'perdida' ? '#ff9d94' : c.tipo === 'recebi' ? 'var(--verde)' : 'var(--laranja)';
     const txt = document.createElement('div'); txt.className = 'txt';
     const b = document.createElement('b'); b.textContent = c.nick || '?';
     const sm = document.createElement('small');
     sm.textContent = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + (c.tipo === 'perdida' ? ' · não atendida' : c.duracao ? ' · ' + duracaoBonita(c.duracao) : ' · não completou');
     txt.append(b, sm);
-    const voltar = document.createElement('button'); voltar.className = 'sim'; voltar.textContent = '📞'; voltar.title = 'Ligar';
+    const voltar = document.createElement('button'); voltar.className = 'sim'; voltar.ico = '📞'; voltar.title = 'Ligar';
     voltar.onclick = () => { const a = c.uid && amigos.get(c.uid); if (a) chamarAmigo(c.uid, a.nick); else recado((c.nick || 'Essa pessoa') + ' não está na sua lista.', 'mal'); };
     el.append(tipo, txt, voltar);
     caixa.appendChild(el);
@@ -1080,22 +1081,22 @@ function pintarCall(){
   $('call-girando').hidden = call.estado !== 'conectando';
   if (call.estado === 'conectando') {
     $('call-titulo').textContent = call.papel === 'chamando' ? 'Chamando…' : 'Entrando…';
-    $('call-sub').textContent = call.grupo ? '🔊 ' + call.canalNome + ' · ' + call.grupoNome : call.com;
+    $('call-sub').ico = call.grupo ? '🔊 ' + call.canalNome + ' · ' + call.grupoNome : call.com;
   } else if (call.estado === 'conectada') {
-    $('call-titulo').textContent = call.grupo ? '🔊 ' + call.canalNome : '🔊 Em chamada';
+    $('call-titulo').ico = call.grupo ? '🔊 ' + call.canalNome : '🔊 Em chamada';
     // quem está de fato na call (a view conta), não só quem eu chamei
     const outros = (call.gente || []).filter((g) => !g.eu).map((g) => g.nome).filter(Boolean);
     const com = outros.length ? 'com ' + outros.join(', ') : (call.grupo ? 'só você por enquanto' : 'com ' + call.com);
     $('call-sub').textContent = (call.grupo ? call.grupoNome + ' · ' : '') + com + (call.ping ? ' · ' + call.ping + ' ms' : '') + (Number.isFinite(call.gpu) ? ' · placa ' + call.gpu + '%' : '');
     $('call-rede').hidden = !call.religando;
-    $('call-rede').textContent = '⟳ a conexão caiu — reconectando…';
+    $('call-rede').ico = '⟳ a conexão caiu — reconectando…';
   }
   const cx = $('call-chamando'); cx.innerHTML = '';
   cx.hidden = call.estado === 'nenhuma' || !call.chamando.size;
   call.chamando.forEach((c) => {
     const l = document.createElement('div'); l.className = 'chamando';
-    const t = document.createElement('span'); t.textContent = '⏳ chamando ' + c.nick + '…';
-    const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.title = 'Parar de chamar ' + c.nick;
+    const t = document.createElement('span'); t.ico = '⏳ chamando ' + c.nick + '…';
+    const x = document.createElement('button'); x.type = 'button'; x.ico = '✕'; x.title = 'Parar de chamar ' + c.nick;
     x.onclick = () => { if (c.parar) { c.parar(); c.parar = null; } call.chamando.delete(c.ref.id); pintarCall(); pararMeuConvite(c.ref); };
     l.append(t, x); cx.appendChild(l);
   });
@@ -1103,8 +1104,8 @@ function pintarCall(){
   $('btn-mic').disabled = !naCall; $('btn-surdo').disabled = !naCall;
   $('btn-mic').classList.toggle('on', naCall && call.mudo);
   $('btn-surdo').classList.toggle('on', naCall && call.surdo);
-  $('btn-mic').textContent = naCall && call.mudo ? '🔇' : '🎙';
-  $('btn-surdo').textContent = naCall && call.surdo ? '🔕' : '🎧';
+  $('btn-mic').ico = naCall && call.mudo ? '🔇' : '🎙';
+  $('btn-surdo').ico = naCall && call.surdo ? '🔕' : '🎧';
 }
 
 async function sairDaCall(){
@@ -1324,7 +1325,7 @@ function pintarPerdidas(){
     const b = document.createElement('b'); b.textContent = c.deNick + ' te ligou';
     const s = document.createElement('small'); s.textContent = dia(c.quando) + ' às ' + hora(c.quando);
     txt.append(b, s);
-    const voltar = document.createElement('button'); voltar.className = 'sim'; voltar.textContent = '📞'; voltar.title = 'Ligar de volta';
+    const voltar = document.createElement('button'); voltar.className = 'sim'; voltar.ico = '📞'; voltar.title = 'Ligar de volta';
     voltar.onclick = () => { const a = amigos.get(c.de); if (a) chamarAmigo(c.de, a.nick); else recado(c.deNick + ' não está mais na sua lista.', 'mal'); };
     el.append(av, txt, voltar);
     caixa.appendChild(el);
@@ -1343,7 +1344,7 @@ $('btn-limpar-perdidas').onclick = () => { guardarLocal('perdidasVistoAte:' + eu
 const grupos = new Map();   // gid → { nome, dono, codigo, cor, parar }
 const grupo = { gid: null, dados: null, canais: new Map(), membros: new Map(), presenca: new Map(), parar: [] };
 
-function corDoGrupo(gid){ let h = 0; for (const c of String(gid)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return 'hsl(' + (h % 360) + ' 55% 42%)'; }
+function corDoGrupo(){ return 'var(--sup4)'; }   // identidade é a inicial; cor, só o laranja de quem está ativo
 function idAleatorio(n){ const a = 'abcdefghijkmnopqrstuvwxyz23456789'; const b = crypto.getRandomValues(new Uint8Array(n)); return Array.from(b, (x) => a[x % a.length]).join(''); }
 function codigoNovo(){ const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const b = crypto.getRandomValues(new Uint8Array(6)); return Array.from(b, (x) => a[x % a.length]).join(''); }
 function b64u(bytes){ return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
@@ -1381,7 +1382,7 @@ function pintarTrilho(){
   const t = $('trilho-grupos'); t.innerHTML = '';
   [...grupos.entries()].sort((a, b) => a[1].nome.localeCompare(b[1].nome)).forEach(([gid, g]) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'grupo-ic' + (grupo.gid === gid ? ' ativo' : '');
-    b.style.background = g.cor; b.textContent = iniciais(g.nome); b.title = g.nome;
+    b.textContent = iniciais(g.nome); b.title = g.nome;
     b.onclick = () => { if (grupo.gid === gid) fecharGrupo(); else abrirGrupo(gid); };
     t.appendChild(b);
   });
@@ -1460,7 +1461,7 @@ function pintarGrupo(){
     const euDentro = call.grupo === grupo.gid && call.canal === c.id && call.estado !== 'nenhuma';
     const el = document.createElement('div'); el.className = 'canal canal-voz' + (euDentro ? ' nele' : '');
     const linha = document.createElement('div'); linha.className = 'linha';
-    const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = '🔊';
+    const tag = document.createElement('span'); tag.className = 'tag'; tag.ico = '🔊';
     const n = document.createElement('span'); n.className = 'nome'; n.textContent = c.nome;
     linha.append(tag, n);
     if (dentro.length) { const k = document.createElement('small'); k.style.color = 'var(--txt3)'; k.textContent = String(dentro.length); linha.appendChild(k); }
@@ -1509,7 +1510,7 @@ function pintarGrupo(){
     const nome = document.createElement('div'); nome.className = 'nome'; nome.textContent = m.nick + (m.uid === eu.uid ? ' (você)' : '');
     const estado = document.createElement('div'); estado.className = 'estado' + (g && g.dono === m.uid ? ' dono' : '');
     const pr = grupo.presenca.get(m.uid); const jogo = p !== 'offline' && pr && pr.dados && pr.dados.jogando ? pr.dados.jogando : '';
-    estado.textContent = (g && g.dono === m.uid ? 'dono · ' : '') + (jogo ? '🎮 ' + jogo : p === 'emcall' ? 'em chamada' : p);
+    estado.ico = (g && g.dono === m.uid ? 'Dono · ' : '') + (jogo ? '🎮 ' + jogo : p === 'emcall' ? 'em chamada' : p);
     txt.append(nome, estado);
     linha.append(av, txt);
     linha.oncontextmenu = (ev) => { ev.preventDefault(); abrirMenuMembro(m, ev.clientX, ev.clientY); };
@@ -1589,7 +1590,7 @@ $('grupo-codigo').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') 
 $('btn-menu-grupo').onclick = (ev) => {
   const g = grupos.get(grupo.gid); if (!g) return;
   const m = $('menu-amigo'); m.innerHTML = '';
-  const item = (rotulo, fn, perigo) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = rotulo; if (perigo) b.className = 'perigo'; b.onclick = () => { fecharMenuAmigo(); fn(); }; m.appendChild(b); };
+  const item = (rotulo, fn, perigo) => { const b = document.createElement('button'); b.type = 'button'; b.ico = rotulo; if (perigo) b.className = 'perigo'; b.onclick = () => { fecharMenuAmigo(); fn(); }; m.appendChild(b); };
   item('👥 Convidar amigo', abrirConvidar);
   if (souDono()) item('➕ Novo canal / categoria', () => abrirNovoCanal('texto', ''));
   item('🔑 Copiar código (' + (g.codigo || '…') + ')', async () => { try { await navigator.clipboard.writeText(g.codigo); recado('Código ' + g.codigo + ' copiado. Quem digitar em + › Entrar com código entra no grupo.', 'bem'); } catch { recado('Código do grupo: ' + g.codigo, ''); } });
@@ -1642,7 +1643,7 @@ function abrirConvidar(){
     const txt = document.createElement('div'); txt.className = 'txt';
     const nome = document.createElement('div'); nome.className = 'nome'; nome.textContent = a.nick; txt.appendChild(nome);
     const b = document.createElement('button'); b.type = 'button'; b.className = 'b-azul'; b.textContent = 'Convidar';
-    b.onclick = async () => { b.disabled = true; try { await convidarParaGrupo(uid, a.nick); b.textContent = 'Convidado ✓'; } catch (e) { console.error(e); b.disabled = false; recado('Não consegui convidar ' + a.nick + '.', 'mal'); } };
+    b.onclick = async () => { b.disabled = true; try { await convidarParaGrupo(uid, a.nick); b.ico = 'Convidado ✓'; } catch (e) { console.error(e); b.disabled = false; recado('Não consegui convidar ' + a.nick + '.', 'mal'); } };
     linha.append(av, txt, b); lista.appendChild(linha);
   });
   abrirModal('modal-convidar');
@@ -1682,7 +1683,7 @@ $('canal-nome').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') $(
 function abrirMenuCanal(c, x, y){
   if (!souDono()) return;
   const m = $('menu-amigo'); m.innerHTML = '';
-  const item = (rotulo, fn, perigo) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = rotulo; if (perigo) b.className = 'perigo'; b.onclick = () => { fecharMenuAmigo(); fn(); }; m.appendChild(b); };
+  const item = (rotulo, fn, perigo) => { const b = document.createElement('button'); b.type = 'button'; b.ico = rotulo; if (perigo) b.className = 'perigo'; b.onclick = () => { fecharMenuAmigo(); fn(); }; m.appendChild(b); };
   item('✏️ Renomear canal', async () => { const n = prompt('Novo nome do canal:', c.nome); if (!n || !n.trim()) return; try { await updateDoc(doc(db, 'grupos', grupo.gid, 'canais', c.id), { nome: n.trim().replace(/^#/, '').slice(0, 24) }); } catch { recado('Não consegui renomear.', 'mal'); } });
   item('📁 Mover pra categoria…', async () => { const n = prompt('Categoria (vazio = nenhuma):', c.categoria || ''); if (n === null) return; try { await updateDoc(doc(db, 'grupos', grupo.gid, 'canais', c.id), { categoria: n.trim().slice(0, 24) }); } catch { recado('Não consegui mover.', 'mal'); } });
   item('⬆ Subir', () => moverCanal(c, -1));
@@ -1707,7 +1708,7 @@ async function moverCanal(c, direcao){
 function abrirMenuCategoria(cat, x, y){
   if (!souDono()) return;
   const m = $('menu-amigo'); m.innerHTML = '';
-  const item = (rotulo, fn, perigo) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = rotulo; if (perigo) b.className = 'perigo'; b.onclick = () => { fecharMenuAmigo(); fn(); }; m.appendChild(b); };
+  const item = (rotulo, fn, perigo) => { const b = document.createElement('button'); b.type = 'button'; b.ico = rotulo; if (perigo) b.className = 'perigo'; b.onclick = () => { fecharMenuAmigo(); fn(); }; m.appendChild(b); };
   const dela = () => [...grupo.canais.values()].filter((c) => String(c.categoria || '') === cat);
   item('➕ Novo canal aqui', () => abrirNovoCanal('texto', cat));
   item('✏️ Renomear categoria', async () => { const n = prompt('Novo nome da categoria:', cat); if (!n || !n.trim()) return; try { for (const c of dela()) await updateDoc(doc(db, 'grupos', grupo.gid, 'canais', c.id), { categoria: n.trim().slice(0, 24) }); } catch { recado('Não consegui renomear.', 'mal'); } });
@@ -1719,7 +1720,7 @@ function abrirMenuCategoria(cat, x, y){
 function abrirMenuMembro(mb, x, y){
   if (mb.uid === eu.uid) return;
   const m = $('menu-amigo'); m.innerHTML = '';
-  const item = (rotulo, fn, perigo) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = rotulo; if (perigo) b.className = 'perigo'; b.onclick = () => { fecharMenuAmigo(); fn(); }; m.appendChild(b); };
+  const item = (rotulo, fn, perigo) => { const b = document.createElement('button'); b.type = 'button'; b.ico = rotulo; if (perigo) b.className = 'perigo'; b.onclick = () => { fecharMenuAmigo(); fn(); }; m.appendChild(b); };
   if (amigos.has(mb.uid)) item('💬 Conversar', () => abrirChat(mb.uid, mb.nick));
   else item('➕ Pedir amizade', () => { $('add-nick').value = mb.nick; fecharGrupo(); $('btn-add').click(); });
   if (souDono()) item('🚫 Tirar do grupo', async () => { if (!confirm('Tirar ' + mb.nick + ' do grupo?')) return; try { await deleteDoc(doc(db, 'grupos', grupo.gid, 'membros', mb.uid)); } catch { recado('Não consegui tirar.', 'mal'); } }, true);
@@ -1747,7 +1748,7 @@ async function entrarNoCanalDeVoz(cid){
   }
   entrarEmEstado('conectando', '#' + c.nome, 'canal');
   call.link = c.link; call.grupo = gid; call.canal = cid; call.grupoNome = g ? g.nome : ''; call.canalNome = c.nome;
-  $('conectando-txt').textContent = 'Entrando em 🔊 ' + c.nome + '…';
+  $('conectando-txt').ico = 'Entrando em 🔊 ' + c.nome + '…';
   pintarCall(); pintarGrupo();
   mandarRectDoPalco();
   const ok = await ponte.entrarComLink(c.link, eu.nick, '#' + c.nome);
@@ -1985,7 +1986,7 @@ $('btn-diagnostico').onclick = async () => {
     else if (r && r.texto) recado('Diagnóstico copiado (não consegui salvar o arquivo).', 'bem');
     else recado('Não consegui gerar o diagnóstico.', 'mal');
   }catch(e){ recado('Não consegui gerar o diagnóstico.', 'mal'); }
-  finally{ b.disabled = false; b.textContent = '📋 Gerar'; }
+  finally{ b.disabled = false; b.ico = '📋 Gerar'; }
 };
 $('chave-bandeja').onclick = () => mudarConfig({ bandeja: !config.bandeja });
 $('chave-iniciar').onclick = () => mudarConfig({ iniciarComWindows: !config.iniciarComWindows });
@@ -2096,7 +2097,7 @@ carregarConfig().then(pintarAjustes);
     b.className = 'btn-atualizar'; b.disabled = false;
     barra.style.transform = 'scaleX(0)';
     const g = b.querySelector('.girando'); if (g) g.remove();
-    if (nome === 'ocioso') rotulo.textContent = '🔄 Verificar atualização';
+    if (nome === 'ocioso') rotulo.ico = '🔄 Verificar atualização';
     else if (nome === 'verificando') {
       b.disabled = true;
       const s = document.createElement('span'); s.className = 'girando'; b.insertBefore(s, rotulo);
@@ -2108,11 +2109,12 @@ carregarConfig().then(pintarAjustes);
       rotulo.textContent = 'Baixando… ' + Math.round(pc) + '%';
     } else if (nome === 'pronto') {
       b.className = 'btn-atualizar pronto';
-      rotulo.textContent = '🔁 Reiniciar e atualizar agora';
+      rotulo.ico = call.estado === 'nenhuma' ? '🔁 Atualizando… já volto' : '🔁 Atualizo quando a call acabar';
+      b.title = 'Clica pra atualizar agora';
     } else if (nome === 'atualizado') {
-      rotulo.textContent = '✅ Já está na versão mais nova';
+      rotulo.ico = '✅ Tudo atualizado';
     } else if (nome === 'erro') {
-      rotulo.textContent = '⚠️ Não consegui checar agora';
+      rotulo.ico = '⚠️ Não consegui checar agora';
     }
   }
 
@@ -2138,5 +2140,9 @@ carregarConfig().then(pintarAjustes);
 })();
 
 // pro teste mecânico (npm test) enxergar o estado da casa; nada de fora usa isto
-window.__bigasEstado = { call, amigos, eu, chat, bloqueados, historicoLer, tirarAmigo, bloquear, desbloquear, chamarParaCall, entrarEmEstado, pintarCall, grupos, grupo, criarGrupo, entrarPorCodigo, abrirGrupo, fecharGrupo, convidarParaGrupo, entrarNoCanalDeVoz, apagarGrupo, sairDoGrupo, pintarGrupo, pintarTrilho, lerEstrutura,
+// o app pergunta antes de reiniciar pra atualizar sozinho: tem algo em andamento?
+window.__bigasOcupado = () => call.estado !== 'nenhuma' || !!tocandoId || !!$('chat-texto').value.trim()
+  || !!document.querySelector('.modal.mostra') || $('tela-ajustes').classList.contains('mostra')
+  || (document.activeElement && document.activeElement.type === 'password' && !!document.activeElement.value);
+window.__bigasEstado = { call, amigos, eu, chat, bloqueados, historicoLer, tirarAmigo, bloquear, desbloquear, chamarParaCall, entrarEmEstado, pintarCall, pintarAmigos, grupos, grupo, criarGrupo, entrarPorCodigo, abrirGrupo, fecharGrupo, convidarParaGrupo, entrarNoCanalDeVoz, apagarGrupo, sairDoGrupo, pintarGrupo, pintarTrilho, lerEstrutura,
   expulsar: (gid, uid) => deleteDoc(doc(db, 'grupos', gid, 'membros', uid)), guardarNoCofre, abrirCofre, EFEITOS };

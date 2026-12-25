@@ -11,8 +11,8 @@ window.bigasSobreposicao.aoReceberGente((gente) => {
     const av = document.createElement('div'); av.className = 'av'; av.textContent = iniciais(p.nome);
     const nome = document.createElement('span'); nome.className = 'nome'; nome.textContent = p.nome || '…';
     f.append(av, nome);
-    if (p.mudo) { const m = document.createElement('span'); m.className = 'marca'; m.textContent = '🔇'; f.appendChild(m); }
-    else if (p.tela) { const m = document.createElement('span'); m.className = 'marca'; m.textContent = '🖥'; f.appendChild(m); }
+    if (p.mudo) { const m = document.createElement('span'); m.className = 'marca'; m.ico = '🎙'; m.classList.add('mudo'); f.appendChild(m); }
+    else if (p.tela) { const m = document.createElement('span'); m.className = 'marca'; m.ico = '🖥'; f.appendChild(m); }
     caixa.appendChild(f);
   });
 });

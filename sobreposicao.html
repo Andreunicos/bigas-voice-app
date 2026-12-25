@@ -2,34 +2,37 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'">
 <title>Bigas Voice — sobreposição</title>
+<link rel="stylesheet" href="tema.css">
 <style>
   /* Janelinha transparente por cima do jogo: quem está na call e quem
      está falando. Sem fundo, sem borda, sem mouse — só as fichas. */
   html, body{ margin:0; background:transparent; overflow:hidden; user-select:none }
-  body{ font:600 13px/1.2 system-ui,-apple-system,'Segoe UI',sans-serif; color:#fff; padding:6px }
+  body{ font:600 13px/1.2 var(--letra); color:#fff; padding:6px }
   .gente{ display:flex; flex-direction:column; gap:6px; align-items:flex-start }
   .ficha{
     display:flex; align-items:center; gap:8px; padding:5px 10px 5px 5px; border-radius:999px;
-    background:rgba(12,13,16,.72); border:1px solid rgba(255,255,255,.08);
+    background:rgba(0,0,0,.74); border:1px solid rgba(255,255,255,.08);
     text-shadow:0 1px 2px rgba(0,0,0,.8); max-width:260px;
-    transition:opacity .15s;
+  
   }
   .ficha.calado{ opacity:.55 }
   .av{
-    width:26px; height:26px; border-radius:50%; background:#2a3040; flex-shrink:0;
-    display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; color:#a2aab8;
-    box-shadow:0 0 0 2px transparent; transition:box-shadow .1s;
+    width:26px; height:26px; border-radius:50%; background:#2b2b2b; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; color:#f5f5f5;
+    box-shadow:0 0 0 2px transparent; 
   }
-  .ficha.fala .av{ box-shadow:0 0 0 2.5px #3fd07a; color:#fff }
-  .ficha.eu .av{ background:#0891b2; color:#fff }
+  .ficha.fala .av{ box-shadow:0 0 0 2px #000, 0 0 0 4.5px #ff7a1a }
+  .ficha.eu .av{ background:#ff7a1a; color:#000 }
   .nome{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-  .marca{ font-size:11px; opacity:.85 }
+  .marca{ --tam-ic:14px; font-size:11px; opacity:.85 }
+  .mudo .ic{ -webkit-mask-image:var(--ic-mudo); mask-image:var(--ic-mudo); color:var(--vermelho-txt) }
 </style>
 </head>
 <body>
   <div class="gente" id="gente"></div>
+  <script src="icones.js"></script>
   <script src="sobreposicao.js"></script>
 </body>
 </html>

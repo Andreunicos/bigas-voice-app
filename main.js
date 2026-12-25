@@ -122,7 +122,7 @@ function criarJanelaPrincipal(){
     minHeight: 600,
     title: 'Bigas Voice',
     icon: ICONE,
-    backgroundColor: '#0c0d10',
+    backgroundColor: '#000000',
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,
@@ -150,6 +150,9 @@ function criarJanelaPrincipal(){
   janelaPrincipal.on('resize', posicionarView);
   janelaPrincipal.on('focus', () => { janelaPrincipal.flashFrame(false); atualizarSobreposicao(); });
   janelaPrincipal.on('blur', atualizarSobreposicao);
+  // minimizado ou na bandeja: a call para de desenhar e de baixar a tela dos outros (voz e sua transmissão seguem)
+  for (const e of ['minimize', 'hide']) janelaPrincipal.on(e, () => economizarNaCall(true));
+  for (const e of ['restore', 'show', 'maximize']) janelaPrincipal.on(e, () => economizarNaCall(false));
 
   // fechar a janela: encerra o app — OU, se a pessoa LIGOU "bandeja",
   // some pra bandeja (numa call, continua na call). Nunca fica em segundo
@@ -234,6 +237,10 @@ function acionarNaCall(qual){
 /* ---------------------------------------------------------------------
  * A VIEW DA CALL
  * ------------------------------------------------------------------ */
+function economizarNaCall(ligar){
+  if (!viewCall || INVISIVEL) return;
+  viewCall.webContents.executeJavaScript('window.bigasEconomia && window.bigasEconomia(' + (ligar ? 'true' : 'false') + ')').catch(() => {});
+}
 function posicionarView(){
   if (!viewCall || !janelaPrincipal || janelaPrincipal.isDestroyed()) return;
   if (emTelaCheia) {
@@ -254,10 +261,9 @@ function criarViewCall(){
       preload: path.join(__dirname, 'preload.js'),
     },
   });
-  viewCall.setBackgroundColor('#0c0d10');
+  viewCall.setBackgroundColor('#000000');
   janelaPrincipal.contentView.addChildView(viewCall);
   posicionarView();
-  ligarVigiaGpu();
   ligarPtt();
 
   const wc = viewCall.webContents;
@@ -349,8 +355,9 @@ function vestirSite(wc){
     }
     #sala-cx{ margin-top:0 !important; animation:none !important }
     .sala{ padding:0 24px !important; animation:none !important }
-    .sala-estado{ justify-content:center; font-size:15px !important; color:#a2aab8 !important }
+    .sala-estado{ justify-content:center; font-size:15px !important; color:#b4b4b4 !important }
     #erro{ margin:14px 24px 0 !important }
+    #pin-versao{ display:none !important }   /* a casa já mostra as duas versões */
     #btn-sala-denovo{ max-width:260px; margin:14px auto 0 !important }
     /* tela cheia do APP (não a do navegador, que não funciona dentro da view):
        só o palco, com o quadro escolhido em foco; ESC ou o botão de novo sai */
@@ -1189,6 +1196,7 @@ function scriptRnnoise(){
  * ------------------------------------------------------------------ */
 let sobreposicao = null;
 let genteNaCall = [];
+let ultimaFala = 0, relogioFala = null;
 function criarSobreposicao(){
   if (sobreposicao && !sobreposicao.isDestroyed()) return sobreposicao;
   sobreposicao = new BrowserWindow({
@@ -1220,7 +1228,15 @@ function mandarGente(){
   try { sobreposicao.webContents.send('sobreposicao:gente', genteNaCall); } catch {}
 }
 function atualizarSobreposicao(){
-  const deve = !!(config.sobrepor && viewCall && genteNaCall.length && janelaPrincipal && !janelaPrincipal.isDestroyed() && !janelaPrincipal.isFocused() && !INVISIVEL);
+  /* Uma janela transparente por cima do jogo tira dele o caminho direto
+     pra tela (o Windows passa a compor as duas) — custa FPS mesmo parada.
+     Então ela só existe enquanto alguém fala, e some 2,5 s depois. */
+  const agora = Date.now();
+  if (genteNaCall.some((p) => p.falando && !p.mudo)) ultimaFala = agora;
+  clearTimeout(relogioFala);
+  const calou = agora - ultimaFala >= 2500;
+  if (!calou) relogioFala = setTimeout(atualizarSobreposicao, 2600 - (agora - ultimaFala));
+  const deve = !!(config.sobrepor && !calou && viewCall && genteNaCall.length && janelaPrincipal && !janelaPrincipal.isDestroyed() && !janelaPrincipal.isFocused() && !INVISIVEL);
   if (!deve) { if (sobreposicao && !sobreposicao.isDestroyed() && sobreposicao.isVisible()) sobreposicao.hide(); return; }
   const j = criarSobreposicao();
   posicionarSobreposicao();
@@ -1499,6 +1515,9 @@ function ligarChamadas(){
     // a captura de tela nasce num processo novo (Video Capture): reaplica quando ela começa
     else if (o.startsWith('fonte:') && o !== 'fonte:-') prioridadeGpu(true);
     else if (o.startsWith('fonte:')) { diagnosticarCaptura(o.slice(6)); if (somDoApp && ultimaFonte !== '-') desligarSomDoApp(); } // PAROU de transmitir: solta o som do app
+    // o medidor da placa é um PowerShell inteiro: só existe enquanto VOCÊ
+    // transmite (antes ficava ligado a call toda, até de quem só assistia)
+    if (o.startsWith('fonte:')) { if (o === 'fonte:-') desligarVigiaGpu(); else ligarVigiaGpu(); }
     if (o.startsWith('fonte:')) ultimaFonte = o.slice(6);
     else if (o.startsWith('controles:')) avisarHome('call:controles', { mudo: o[10] === '1', surdo: o[11] === '1' });
     else if (o === 'cheia:1' || o === 'cheia:0') {
@@ -1710,6 +1729,36 @@ function transmitirEstadoAtualizacao(estado, extra){
   avisarHome('atualizar:estado', Object.assign({ estado }, extra || {}));
 }
 
+/* ---------------------------------------------------------------------
+ * ATUALIZAR SOZINHO
+ * ---------------------------------------------------------------------
+ * Baixou a versão nova: fecha, instala e reabre, sem ninguém clicar. Só
+ * espera a hora certa — nunca no meio de uma call, com alguém chamando ou
+ * com uma mensagem pela metade. Se estava minimizado (você jogando), volta
+ * minimizado, sem pular na frente do jogo. E tenta UMA vez por versão: se
+ * o instalador falhar, fica o botão, em vez de reiniciar pra sempre.
+ * ------------------------------------------------------------------ */
+let relogioAtualizar = null;
+function atualizarSozinho(versao){
+  if (!versao || config.tentouVersao === versao || relogioAtualizar) return;
+  let livre = 0;
+  relogioAtualizar = setInterval(async () => {
+    let ocupado = !!viewCall;
+    if (!ocupado && janelaPrincipal && !janelaPrincipal.isDestroyed()) {
+      ocupado = await janelaPrincipal.webContents.executeJavaScript('!!(window.__bigasOcupado && window.__bigasOcupado())').catch(() => false);
+    }
+    livre = (ocupado || viewCall) ? 0 : livre + 1;
+    if (livre < 3) return;                       // uns 6 s de sossego
+    clearInterval(relogioAtualizar); relogioAtualizar = null;
+    const j = janelaPrincipal && !janelaPrincipal.isDestroyed() ? janelaPrincipal : null;
+    config.tentouVersao = versao;
+    config.voltarMinimizado = !!j && (j.isMinimized() || !j.isVisible() || !j.isFocused());
+    guardarConfig();
+    saindoDeVerdade = true;
+    autoUpdater.quitAndInstall(true, true);      // instala calado e reabre
+  }, 2000);
+}
+
 function ligarAtualizacaoAutomatica(){
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
@@ -1718,7 +1767,7 @@ function ligarAtualizacaoAutomatica(){
   autoUpdater.on('update-available', () => transmitirEstadoAtualizacao('baixando', { percentual: 0 }));
   autoUpdater.on('download-progress', (p) =>
     transmitirEstadoAtualizacao('baixando', { percentual: Math.round(p.percent) }));
-  autoUpdater.on('update-downloaded', () => transmitirEstadoAtualizacao('pronto'));
+  autoUpdater.on('update-downloaded', (info) => { transmitirEstadoAtualizacao('pronto'); atualizarSozinho(info && info.version); });
   autoUpdater.on('update-not-available', () => transmitirEstadoAtualizacao('atualizado'));
   autoUpdater.on('error', (erro) => {
     transmitirEstadoAtualizacao('erro');
@@ -1762,6 +1811,7 @@ if (!app.requestSingleInstanceLock()) {
     ligarChamadas();
     ligarVerificacaoManual();
     criarJanelaPrincipal();
+    if (config.voltarMinimizado) { config.voltarMinimizado = false; guardarConfig(); janelaPrincipal.minimize(); }
     aplicarConfig();
     ligarAtualizacaoAutomatica();
     ligarVigiaJogo();

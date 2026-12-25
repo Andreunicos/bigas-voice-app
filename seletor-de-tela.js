@@ -36,7 +36,7 @@ function pintarFontes(){
     b.type = 'button'; b.className = 'fonte' + (escolhida === f.id ? ' escolhida' : '');
     const quadro = document.createElement('div'); quadro.className = 'quadro';
     const img = document.createElement('img'); img.src = f.miniatura; img.alt = '';
-    const check = document.createElement('div'); check.className = 'check'; check.textContent = '✓';
+    const check = document.createElement('div'); check.className = 'check'; check.ico = '✓';
     quadro.append(img, check);
     const nome = document.createElement('div'); nome.className = 'nome';
     if (f.icone) { const ic = document.createElement('img'); ic.src = f.icone; ic.alt = ''; nome.appendChild(ic); }
